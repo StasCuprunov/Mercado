@@ -9,3 +9,4 @@ Folgende Bibliotheken werden verwendet:
 - plotly.subplots
 - plotly.io
 - pyarrow
+- scipy
