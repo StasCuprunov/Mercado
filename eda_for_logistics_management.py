@@ -173,18 +173,40 @@ def draw_sales_volume_per_seller_state():
     fig.show()
 
 def draw_sales_volume_per_state_per_product_category():
+
+    top_number_product_category = 10
+    
     # Einlesen
     df = pd.read_parquet("merged_data/merged_products_table.parquet")
 
-    # Umsatz pro Staat ermitteln und nach product_category_name gruppieren
-    sales_volume_per_state = (
-    df.assign(
-        sales_volume=lambda d: d[price_variable] + d[freight_value_variable],
-        product_category_name=lambda d: (
+    # Umsatz und Produktkategorie pro Objekt bestimmen
+    sales = df.assign(**{
+        sales_volume_variable: lambda d: d[price_variable] + d[freight_value_variable],
+        product_category_name_variable: lambda d: (
             d[product_category_name_variable].astype("string").fillna("Ohne Kategorie")
         ),
+    })
+
+    # Top Produktkategorien von Umsatz bestimmmen
+    top_categories = (
+        sales.groupby(product_category_name_variable)[sales_volume_variable]
+        .sum()
+        .nlargest(top_number_product_category)
+        .index
     )
-        .groupby([seller_state_variable, product_category_name_variable], as_index=False)
+
+    # Die nicht Top Produktkategorien zusammenfassen
+    category = sales[product_category_name_variable]
+    sales[product_category_name_variable] = category.where(
+        category.isin(top_categories), "Sonstige"
+    )
+
+    # Umsatz pro Staat und je Produktkategorie bestimmen
+    sales_volume_per_state = (
+        sales.groupby(
+            [seller_state_variable, product_category_name_variable],
+            as_index=False,
+        )
         .agg(sales_volume=(sales_volume_variable, "sum"))
     )
 
