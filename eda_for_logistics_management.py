@@ -79,21 +79,44 @@ def draw_sales_volume_per_seller_id():
 def sales_volume_for_seller_per_product_category(seller_ids): 
     """ In Abhängigkeit von seller_ids den Umsatz pro Produktkategorie aufschlüsseln
     """
+    top_number_product_category = 10
 
     # Einlesen
     df = pd.read_parquet("merged_data/merged_products_table.parquet")
 
+    # Elemente pro seller_id erhalten
+    sales = df.loc[df[seller_id_variable].isin(seller_ids)].copy()
+
+    # Gesamtkosten bestimmen
+    sales[sales_volume_variable] = (
+        sales[price_variable] + sales[freight_value_variable]
+    )
+
+    # Wert "ohne Kategorie" ergänzen
+    sales[product_category_name_variable] = (
+        sales[product_category_name_variable]
+        .astype("string")
+        .fillna("Ohne Kategorie")
+    )
+    
+    # Nach den Top Produktkategorien suchen nach größe des Umsatzes
+    top_categories = (
+        sales.groupby(product_category_name_variable)[sales_volume_variable]
+        .sum()
+        .nlargest(top_number_product_category)
+        .index
+    )
+
+    # "Sonstige"-Kategorie angeben
+    categories = sales[product_category_name_variable]
+    sales[product_category_name_variable] = categories.where(
+        categories.isin(top_categories), "Sonstige"
+    )
+
     # Umsatz pro seller_id bestimmen und nach seller_id und product_category_name gruppieren
     sales_volume = (
-    df.loc[df[seller_id_variable].isin(seller_ids)]
-      .assign(
-          sales_volume=lambda d: d[price_variable] + d[freight_value_variable],
-          product_category_name=lambda d: (
-              d[product_category_name_variable].fillna("Ohne Kategorie")
-          ),
-      )
-      .groupby([seller_id_variable, product_category_name_variable], as_index=False)
-      .agg(sales_volume=(sales_volume_variable, "sum"))
+        sales.groupby([seller_id_variable, product_category_name_variable], as_index=False)
+        .agg(sales_volume=(sales_volume_variable, "sum"))
     )
 
     # Zeichnen
