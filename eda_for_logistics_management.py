@@ -129,7 +129,7 @@ def sales_volume_for_seller_per_product_category(seller_ids):
         orientation="h",
         barmode="stack",
         template=PASTELL,
-        title="Umsatz nach Verkäufer und Produktkategorie",
+        title=f"Umsatz nach Verkäufer und der Top {top_number_product_category} Produktkategorien",
         labels={
             sales_volume_variable: "Gesamtumsatz in BRL inkl. Versand",
             seller_id_variable: "Verkäufer-ID",
@@ -220,7 +220,7 @@ def draw_sales_volume_per_state_per_product_category():
         barmode="stack", 
         color_discrete_sequence=px.colors.qualitative.Plotly, # Default Farben verwenden
         template=PASTELL,
-        title="Umsatz nach Verkäufer-Bundesstaat und Produktkategorie",
+        title=f"Umsatz nach Verkäufer-Bundesstaat und der Top {top_number_product_category} Produktkategorien",
         labels={
             sales_volume_variable: "Gesamtumsatz in BRL inkl. Versand",
             seller_state_variable: "Bundesstaat des Verkäufers",
