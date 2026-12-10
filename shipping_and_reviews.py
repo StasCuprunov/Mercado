@@ -82,7 +82,7 @@ def cluster_ols(y, X, groups):
     X = np.asarray(X, float)
     y = np.asarray(y, float)
     n, k = X.shape                                   # n = Anzahl Beobachtungen, k = Anzahl Koeffizienten
-    xtx_inv = np.linalg.pinv(X.T @ X)   #pseudoinverse der Matrix wird berechnet, wird gebraucht für berechnung der Regressionskoeffizienten und clusterrobusten varianz
+    xtx_inv = np.linalg.pinv(X.T @ X)   #pseudoinverse der Matrix wird berechnet, wird gebraucht für Berechnung der Regressionskoeffizienten und clusterrobusten Varianz
     beta = xtx_inv @ X.T @ y                         # geschätzte Koeffizienten (bei einer 0/1-Variablen: Mittelwerte)
     resid = y - X @ beta                             # Abweichung jedes Falls vom Schätzwert
 
