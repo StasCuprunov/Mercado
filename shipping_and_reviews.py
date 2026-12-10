@@ -359,7 +359,7 @@ def question_3_point_1c(d):
 
 
 def year_overview(d, years):
-    # Übersicht der Kaufjahre und Versandarten mit durchschnitts Lieferdauer, Bestellungen & Anteil schlechter Reviews
+    # Übersicht der Kaufjahre und Versandarten mit durchschnittlicher Lieferdauer, Bestellungen & Anteil schlechter Reviews
 
     t = (d[d["year"].isin(years)].groupby(["year", "shipping"])
           .agg(n=("order_id", "size"), mittlere_Lieferdauer=("delivery_days", "mean"), Anteil_schlecht=("bad_review", "mean")))
