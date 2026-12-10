@@ -27,6 +27,7 @@ MIN_N = 30                                                         # Mindestzahl
 
 
 def load_analysis_table():
+    # Lädt die benötigten Daten aus der merged Bestelltabelle. Danach Filterung nach gültige schlechte Bewertungen.
     
     cols = ["order_id", "customer_unique_id", "order_purchase_timestamp",
             "order_delivered_customer_date", "order_estimated_delivery_date",
@@ -81,7 +82,7 @@ def cluster_ols(y, X, groups):
     X = np.asarray(X, float)
     y = np.asarray(y, float)
     n, k = X.shape                                   # n = Anzahl Beobachtungen, k = Anzahl Koeffizienten
-    xtx_inv = np.linalg.pinv(X.T @ X)
+    xtx_inv = np.linalg.pinv(X.T @ X)   #pseudoinverse der Matrix wird berechnet, wird gebraucht für berechnung der Regressionskoeffizienten und clusterrobusten varianz
     beta = xtx_inv @ X.T @ y                         # geschätzte Koeffizienten (bei einer 0/1-Variablen: Mittelwerte)
     resid = y - X @ beta                             # Abweichung jedes Falls vom Schätzwert
 
@@ -94,14 +95,14 @@ def cluster_ols(y, X, groups):
     return beta, np.sqrt(np.diag(v)), g
 
 
-def _ci(b, se, g, level=0.95):
+def _ci(b, se, g, level=0.95):  #b: geschätzter Regressionskoeffizient, se: standard error, g: kundencluster
     # Aus einem Schätzwert `b` und seinem Standardfehler `se` das 95-%-Konfidenzintervall und den p-Wert berechnen.
     #
     # Der p-Wert sagt: Wie wahrscheinlich wäre ein so großer Unterschied, wenn es in Wirklichkeit keinen gäbe?
     # Ein sehr kleiner p-Wert spricht gegen "nur Zufall". Er sagt aber nichts über die Größe oder die Ursache.
     t = stats.t.ppf(1 - (1 - level) / 2, g - 1)                       # Faktor für das KI (ca. 1,96)
     p = 2 * stats.t.sf(abs(b / se), g - 1) if se > 0 else np.nan      # p-Wert (zweiseitig)
-    return b - t * se, b + t * se, p
+    return b - t * se, b + t * se, p    #Tupel mit untere Grenze KI, obere Grenze KI, p-Wert
 
 
 def share_table(data, by="dur_group", outcome="bad_review"):
@@ -117,6 +118,7 @@ def share_table(data, by="dur_group", outcome="bad_review"):
 
 
 def diff_interstate(data, outcome="bad_review", adjust=None):
+    # berechnet Anteilsdifferenz von (zwischen - innerhalb) Bewertungen
 
     X = [np.ones(len(data)), data["interstate"].values]
     if adjust is not None:
@@ -147,10 +149,11 @@ def review_overview(d):
 
 
 def plot_total_and_bad(tab, x, title, xlabel=None, width=650):
+    # Erstellt Säulendiagramm für Gesamtzahl und Anzahl/Anteil schlechter Bewertungen
 
     labels = tab[x].astype(str)   # Gruppennamen als Text (auch bei Kategorien wie den Lieferdauergruppen)
     # Sehr kleine Säulen (unter 15 % der größten): beide Zahlen in EINE Beschriftung, sonst überlagern sie sich
-    small = (tab["n"] < 0.15 * tab["n"].max()).tolist()
+    small = (tab["n"] < 0.15 * tab["n"].max()).tolist() # Prüft, ob eine Gruppe weniger als 15 % der Bestellungen der größten Gruppe hat. Kleine Gruppen erhalten True, damit ihre Beschriftungen im Diagramm angepasst werden können. (hellgraue Beschrifftung bei Lieferdauer >21 enthält "davon schlechte")
     fig = go.Figure()
     # Äußere Säule
     fig.add_bar(x=labels, y=tab["n"], width=0.6, name="alle Bewertungen", marker_color= FARBEN[0], opacity=0.35,
@@ -170,7 +173,7 @@ def plot_total_and_bad(tab, x, title, xlabel=None, width=650):
     fig.show()
 
 
-def question_1a(d):
+def question_3_point_1a(d):
     # a) Unterscheidet sich der Anteil schlechter Bewertungen zwischen "innerhalb" und "zwischen" Bundesstaaten?
 
     review_overview(d)
@@ -231,6 +234,7 @@ def delivery_vs_shipping(d):
 
 
 def plot_bad_by_days(d, max_days=40, mode="share"):
+    # Berechnet Anteil schlechter Bewertungen für jede Lieferdauer in Tagen
 
     # mode="share": y = Anteil schlechter Bewertungen von allen Bestellungen vom Tag
 
@@ -253,7 +257,7 @@ def plot_bad_by_days(d, max_days=40, mode="share"):
                     customdata=np.column_stack([tab["n"], tab["n_schlecht"]]), hovertemplate=hover)
 
         fig.update_layout(yaxis_title="Anteil schlechter Bewertungen (%)", showlegend=False)
-    else:
+    else:   # Darstellung in absoluten Zahlen wird nicht genutzt
         fig.add_bar(x=tab["day"] + 0.5, y=tab["n"], marker_color=FARBEN[0], opacity=0.35, name="alle Bewertungen",
                     text=names, textposition="none",
                     hovertemplate="%{text}<br>alle Bewertungen: %{y:,}<extra></extra>")
@@ -270,6 +274,7 @@ def plot_bad_by_days(d, max_days=40, mode="share"):
 
 
 def delivery_vs_bad_reviews(d):
+    # untersucht Zusammenhang zwischen Lieferdauer & schlechten Bewertungen (zuerst Spearman-Rangkorrelation und danach Darstellung)
     
     # Spearman-Korrelation: Maß dafür, ob längere Lieferdauer tendenziell mit schlechteren Bewertungen einhergeht.
     # Werte nahe 0 = kaum Zusammenhang, Werte nahe 1 = starker gleichgerichteter Zusammenhang.
@@ -282,24 +287,15 @@ def delivery_vs_bad_reviews(d):
     return {"bad_by_day": tab, "spearman": rho}
 
 
-def question_1b(d):
+def question_3_point_1b(d):
     res_shipping = delivery_vs_shipping(d)
     res_reviews = delivery_vs_bad_reviews(d)
     return {**res_shipping, **res_reviews}
 
 
-# Hilfsfunktionen c) und d)
-
-def explained_label(crude, adjusted):
-
-    if crude == 0:# bei Rohdifferenz 0 kann man nicht durch 0 teilen
-        return np.nan, "nicht bestimmbar"
-    share = 1 - adjusted / crude
-    label = "weitgehend/vollständig" if share >= 0.8 else "teilweise" if share >= 0.2 else "kaum"
-    return share, label
-
-
 def stratified_table(data, by="dur_group"):
+    # Vergleicht den Anteil schlechter Bewertungen zwischen Bestellungen innerhalb und zwischen Bundesstaaten getrennt für jede Lieferdauergruppe.
+    # Wenn beide Versandarten mindestens MIN_N Bestellungen enthalten, werden zusätzlich die Differenz, das 95-%-Konfidenzintervall und der p-Wert berechnet
 
     rows = []
     for key, grp in data.groupby(by, observed=True):# für jede Gruppe: Name (key) und Teiltabelle (grp)
@@ -316,6 +312,7 @@ def stratified_table(data, by="dur_group"):
 
 
 def difference_table(strat, crude):
+    # Erstellt eine gemeinsame Tabelle mit der Rohdifferenz aus der Gesamtanalyse und den Differenzen der einzelnen Lieferdauergruppen.
 
     rows = [{"label": "gesamt<br>roh (wie a)", "diff": crude["diff"] * 100,
              "lo": crude["KI_unten"] * 100, "hi": crude["KI_oben"] * 100}]
@@ -325,7 +322,8 @@ def difference_table(strat, crude):
     return pd.DataFrame(rows)
 
 
-def plot_differences(dts, title):
+def plot_differences(dts, title):   # dts: Dictionary von Differenztabellen
+    # Visualisierung der Differenzen in den Jahren 2017 & 2018
 
     fig = go.Figure()
     for name, dt in dts.items():
@@ -342,30 +340,33 @@ def plot_differences(dts, title):
     fig.show()
 
 
-def question_1c(d):
+def question_3_point_1c(d):
 
     strat = stratified_table(d)
     display(strat)
 
     crude = diff_interstate(d)
-    print(f"Rohdifferenz (aus a, ohne Berücksichtigung der Lieferdauer):        {crude['diff'] * 100:+.2f} pp  KI {_fmt_ci(crude)}")
+    print(f"Rohdifferenz (aus a, ohne Berücksichtigung der Lieferdauer): "
+          f"{crude['diff'] * 100:+.2f} pp  KI {_fmt_ci(crude)}")
 
     order = {LABEL_IN: 0, LABEL_BETWEEN: 1}                                # feste Reihenfolge: erst innerhalb, dann zwischen
     for group in GROUPS:
         grp = d[d["dur_group"] == group]                                   # nur Bestellungen dieser Lieferdauergruppe
         tab = share_table(grp, "shipping")                                 # n, schlechte, Anteil und KI je Versandart
         tab = tab.sort_values("shipping", key=lambda col: col.map(order)).reset_index(drop=True)
-        plot_total_and_bad(tab, "shipping", f"Lieferdauer {group} Tage: alle Bewertungen und davon schlechte")
+        plot_total_and_bad(tab, "shipping", f"Lieferdauer {group} Tage<br>alle Bewertungen und davon schlechte")
 
 
 
 def year_overview(d, years):
+    # Übersicht der Kaufjahre und Versandarten mit durchschnitts Lieferdauer, Bestellungen & Anteil schlechter Reviews
 
     t = (d[d["year"].isin(years)].groupby(["year", "shipping"])
           .agg(n=("order_id", "size"), mittlere_Lieferdauer=("delivery_days", "mean"), Anteil_schlecht=("bad_review", "mean")))
     return t
 
 def plot_duration_by_year(d, years):
+    # Darstellung des Vergleichs der Bestellungen pro Lieferdauer der Jahre
 
     fig = go.Figure()
     for yr in years:
@@ -382,7 +383,8 @@ def plot_duration_by_year(d, years):
                       bargap=0.05, legend=dict(orientation="h", y=-0.25), width=650, height=420)
     fig.show()
 
-def plot_bad_by_days_by_year(d, years, max_days=40):
+def plot_bad_by_days_and_by_year(d, years, max_days=40):
+    # Histogramm für Verteilung der schlechten Reviews in Abhängigkeit der Lieferdauer pro Jahr
 
     fig = go.Figure()
     tabs = {}
@@ -409,11 +411,11 @@ def plot_bad_by_days_by_year(d, years, max_days=40):
     return tabs
 
 
-def question_1d(d, years=(2017, 2018)):
+def question_3_point_1d(d, years=(2017, 2018)):
 
     display(year_overview(d, years))
     plot_duration_by_year(d, years)
-    bad_by_day = plot_bad_by_days_by_year(d, years)
+    bad_by_day = plot_bad_by_days_and_by_year(d, years)
 
     rows, strat_by_year, dts = [], {}, {}
     for yr in years:
@@ -433,7 +435,7 @@ def question_1d(d, years=(2017, 2018)):
         print(f"\nKaufjahr {yr}: Vergleich je Lieferdauergruppe")
         display(t)
 
-    plot_differences(dts, "Unterschied im Anteil schlechter Bewertungen nach Kaufjahr (zwischen − innerhalb), 95-%-KI")
+    plot_differences(dts, "Unterschied im Anteil schlechter Bewertungen nach Kaufjahr (zwischen − innerhalb),<br>95-%-KI")
 
     dist = pd.crosstab(d["year"], d["dur_group"], normalize="index").loc[list(years)]
     display(dist)
