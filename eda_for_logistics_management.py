@@ -98,6 +98,21 @@ def sales_volume_for_seller_per_product_category(seller_ids):
         .astype("string")
         .fillna("Ohne Kategorie")
     )
+
+    product_category_mapping = {
+        "moveis_decoracao": "Möbel und Dekoration",
+        "ferramentas_jardim": "Gartenwerkzeuge",
+        "brinquedos": "Spielzeug",
+        "cool_stuff": "Cooles Zeug",
+        "relogios_presentes": "Uhren",
+        "cama_mesa_banho": "Bett-, Tisch- und Badwäsche",
+        "pcs": "PCs",
+        "perfumaria": "Parfümerie",
+        "moveis_escritorio": "Büromöbel",
+        "beleza_saude": "Schönheit und Gesundheit"
+    }
+
+    sales[product_category_name_variable] = sales[product_category_name_variable].replace(product_category_mapping)
     
     # Nach den Top Produktkategorien suchen nach größe des Umsatzes
     top_categories = (
@@ -200,6 +215,21 @@ def draw_sales_volume_per_state_per_product_category():
     sales[product_category_name_variable] = category.where(
         category.isin(top_categories), "Sonstige"
     )
+
+    product_category_mapping = {
+        "beleza_saude": "Schönheit und Gesundheit",
+        "cool_stuff": "Cooles Zeug",
+        "esporte_lazer": "Sport und Freizeit",
+        "ferramentas_jardim": "Gartenwerkzeuge",
+        "informatica_acessorios": "IT-Hardware & Zubehör",
+        "moveis_decoracao": "Möbel und Dekoration",
+        "relogios_presentes": "Uhren",
+        "automotivo": "Automotive",
+        "cama_mesa_banho": "Bett-, Tisch- und Badwäsche",
+        "utilidades_domesticas": "Haushaltswaren"
+    }
+
+    sales[product_category_name_variable] = sales[product_category_name_variable].replace(product_category_mapping)
 
     # Umsatz pro Staat und je Produktkategorie bestimmen
     sales_volume_per_state = (
@@ -313,6 +343,31 @@ def draw_sales_volume_per_category():
         .reset_index(drop=True)
     )
 
+    product_category_mapping = {
+        "beleza_saude": "Schönheit und Gesundheit",
+        "cool_stuff": "Cooles Zeug",
+        "esporte_lazer": "Sport und Freizeit",
+        "ferramentas_jardim": "Gartenwerkzeuge",
+        "informatica_acessorios": "IT-Hardware & Zubehör",
+        "moveis_decoracao": "Möbel und Dekoration",
+        "relogios_presentes": "Uhren",
+        "automotivo": "Automotive",
+        "cama_mesa_banho": "Bett-, Tisch- und Badwäsche",
+        "utilidades_domesticas": "Haushaltswaren",
+        "brinquedos": "Spielzeug",
+        "bebes": "Babys",
+        "perfumaria": "Parfümerie",
+        "telefonia": "Telefonie",
+        "moveis_escritorio": "Büromöbel",
+        "papelaria": "Schreibwaren",
+        "pet_shop": "Tierartikel",
+        "pcs": "PCs",
+        "instrumentos_musicais": "Musikinstrumente",
+        "eletronicos": "Elektronik"
+    }
+
+    sales_volume_per_category[product_category_name_variable] = sales_volume_per_category[product_category_name_variable].replace(product_category_mapping)
+
     # Zeichnen der top_number Kategorien
     fig = px.bar(
         sales_volume_per_category.nlargest(top_number, sales_volume_variable),
@@ -338,12 +393,22 @@ def draw_heat_map_for_product_and_product_category():
     # Einlesen
     df = pd.read_parquet("merged_data/merged_products_table.parquet")
 
+    product_category_mapping = {
+        "beleza_saude": "Schönheit und Gesundheit",
+        "cama_mesa_banho": "Bett-, Tisch- und Badwäsche",
+        "ferramentas_jardim": "Gartenwerkzeuge",
+        "informatica_acessorios": "IT-Hardware & Zubehör",
+        "moveis_decoracao": "Möbel und Dekoration",
+        "relogios_presentes": "Uhren",
+    }
+
     # Bestellungen gruppieren nach product_category_name und product_id
     orders = (
         df.assign(
             product_category_name=df[product_category_name_variable]
             .astype("string")
             .fillna("Ohne Kategorie")
+            .replace(product_category_mapping)
         )
         .groupby([product_category_name_variable, product_id_variable], observed=True)["order_id"]
         .nunique()
