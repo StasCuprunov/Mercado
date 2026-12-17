@@ -297,13 +297,22 @@ def draw_devlivery_time_in_days_and_number_of_reviews_per_review_score():
 
     # Histogramm über Lieferdauergruppe und Anzahl dazugehörigen Bewertungen
 
-    time = ["<= 7", "8 to 14", "15 to 21", "> 21", "no value"]
+    time = ["<= 7", "8 to 14", "15 to 21", "> 21", "kein Wert"]
     color = dict(zip(time[:number_of_defined_colors], PASTELL.layout.colorway[:number_of_defined_colors]))
-    color["no value"] = "#9CA3AF" # Grau
+    color["kein Wert"] = "#9CA3AF" # Grau
+
+    # "no value" zu "kein Wert" umwandeln
+    df_plot = df.copy()
+    df_plot[delivery_time_in_days_variable] = (
+        df_plot[delivery_time_in_days_variable]
+        .astype("string")
+        .replace("no value", "kein Wert")
+        .fillna("kein Wert")
+    )
 
     # Zeichnen
     fig = px.histogram(
-        df,
+        df_plot,
         x=last_review_score_variable,
         color=delivery_time_in_days_variable,
         barmode="group",
