@@ -13,21 +13,21 @@ def make_template(
         title=dict(x=0.04, xanchor="left", font=dict(size=22)),
         colorway=colors,
         margin=dict(l=65, r=30, t=75, b=60),
-        xaxis=dict(
-            showgrid=False,
-            zeroline=False,
-            showline=axis_lines,
-            linecolor=foreground,
-            automargin=True,
-        ),
-        yaxis=dict(
-            showgrid=True,
-            gridcolor=grid,
-            zeroline=False,
-            showline=axis_lines,
-            linecolor=foreground,
-            automargin=True,
-        ),
+        xaxis=dict(                  
+            showgrid=False,          # Blendet die Gitternetzlinien der X-Achse aus.
+            zeroline=False,          # Blendet die Linie bei x = 0 aus.
+            showline=axis_lines,     # Zeigt die Achsenlinie an, wenn axis_lines True ist.
+            linecolor=foreground,    # Verwendet foreground als Farbe der Achsenlinie.
+            automargin=True,         # Vergrößert bei Bedarf den Rand für Achsenbeschriftungen.
+        ),                           
+        yaxis=dict(                
+            showgrid=True,           # Zeigt horizontale Gitternetzlinien an.
+            gridcolor=grid,          # Verwendet grid als Farbe der Gitternetzlinien.
+            zeroline=False,          # Blendet die gesonderte Nulllinie bei y = 0 aus.
+            showline=axis_lines,     # Zeigt die Achsenlinie an, wenn axis_lines True ist.
+            linecolor=foreground,    # Verwendet foreground als Farbe der Achsenlinie.
+            automargin=True,         # Vergrößert bei Bedarf den Rand für Achsenbeschriftungen.
+        ),                           
         hoverlabel=dict(bgcolor=background, font=dict(color=foreground)),
     )
     return template
