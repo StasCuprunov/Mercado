@@ -22,6 +22,32 @@ price_variable = "price"
 freight_value_variable = "freight_value"
 
 
+state_names = {
+    "SP": "São Paulo",
+    "MG": "Minas Gerais",
+    "RJ": "Rio de Janeiro",
+    "PR": "Paraná",
+    "BA": "Bahia",
+    "SC": "Santa Catarina",
+    "RS": "Rio Grande do Sul",
+    "PE": "Pernambuco",
+    "MA": "Maranhão",
+    "DF": "Distrito Federal",
+    "ES": "Espírito Santo",
+    "GO": "Goiás",
+    "MT": "Mato Grosso",
+    "CE": "Ceará",
+    "PB": "Paraíba",
+    "RN": "Rio Grande do Norte",
+    "MS": "Mato Grosso do Sul",
+    "RO": "Rondônia",
+    "PI": "Piauí",
+    "PA": "Pará",
+    "SE": "Sergipe",
+    "AM": "Amazonas"
+}
+
+
 def analyze_sales_volume_from_sellers():
     seller_ids = draw_sales_volume_per_seller_id()
     sales_volume_for_seller_per_product_category(seller_ids)
@@ -171,6 +197,12 @@ def draw_sales_volume_per_seller_state():
         .sort_values(sales_volume_per_state_variable, ascending=False)
         .reset_index(drop=True)
     )
+    
+    sales_per_state[seller_state_variable] = (
+        sales_per_state[seller_state_variable]
+        .astype("string")
+        .replace(state_names)
+    )
 
     # Zeichnen
     fig = px.scatter(
@@ -238,6 +270,12 @@ def draw_sales_volume_per_state_per_product_category():
             as_index=False,
         )
         .agg(sales_volume=(sales_volume_variable, "sum"))
+    )
+
+    sales_volume_per_state[seller_state_variable] = (
+        sales_volume_per_state[seller_state_variable]
+        .astype("string")
+        .replace(state_names)
     )
 
     # Zeichnen
