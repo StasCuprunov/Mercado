@@ -16,3 +16,8 @@ Aufgabe 2.2
 2. Das Gruppieren von Attributen mit den jeweiligen Kennzahlen wurde von der KI generiert. Durch Überprüfung wurde festgestellt, dass der Code korrekt arbeitet.
 3. Es wurde für die Bestimmung des Zusammenhangs von Gesamtkosten und Bewertung beziehungsweise Anzahl an Fotos und Umsatz der Spearman-Korrelationskoeffizient von der KI vorgeschlagen. Dies macht Sinn, da Bewertung und Anzahl von Fotos jeweils mindestens ordinalskaliert sind und Umsatz bzw. Gesamtkosten metrisch sind.
 4. Ein Großteil des Codes für die Darstellung der Diagramme wurde von der KI erzeugt. Durch das Anzeigen der Diagramme wurde festgestellt, ob die Diagramme angemessen Sachverhalte darstellen. Jedoch die Idee welche Diagramme verwendet werden sollen, stammen vom Programmierer.
+
+Aufgabe 3.1
+1. KI hat gezeigt wie man eine Säule in einer Säule erzeugt.
+2. Der Code für die Bestimmung der Konfidenzintervalle, dem Chi^2 Test und der Spearmankorrelation wurde mittels KI erstellt.
+3. Der Vorschlag für die stratifizierte Analyse kam von der KI.
