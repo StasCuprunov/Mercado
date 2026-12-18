@@ -26,7 +26,7 @@ MIN_N = 30                                                         # Mindestzahl
 
 
 
-def load_analysis_table():
+def reviews_table():
     # Lädt die benötigten Daten aus der merged Bestelltabelle. Danach Filterung nach gültige schlechte Bewertungen.
     
     cols = ["order_id", "customer_unique_id", "order_purchase_timestamp",
@@ -71,7 +71,7 @@ def load_analysis_table():
     return d, steps_table
 
 
-def cluster_ols(y, X, groups):
+def cluster_ols(y, X, groups):# mittels KI generiert
     # Lineare Regression mit clusterrobusten Standardfehlern.
     #
     # Vereinfacht: Wir legen eine Gerade durch die Daten und bestimmen, wie genau ihre Werte geschätzt sind.
@@ -95,7 +95,8 @@ def cluster_ols(y, X, groups):
     return beta, np.sqrt(np.diag(v)), g
 
 
-def _ci(b, se, g, level=0.95):  #b: geschätzter Regressionskoeffizient, se: standard error, g: kundencluster
+def _ci(b, se, g, level=0.95):# mittels KI generiert
+    #b: geschätzter Regressionskoeffizient, se: standard error, g: kundencluster
     # Aus einem Schätzwert `b` und seinem Standardfehler `se` das 95-%-Konfidenzintervall und den p-Wert berechnen.
     #
     # Der p-Wert sagt: Wie wahrscheinlich wäre ein so großer Unterschied, wenn es in Wirklichkeit keinen gäbe?
@@ -105,7 +106,7 @@ def _ci(b, se, g, level=0.95):  #b: geschätzter Regressionskoeffizient, se: sta
     return b - t * se, b + t * se, p    #Tupel mit untere Grenze KI, obere Grenze KI, p-Wert
 
 
-def share_table(data, by="dur_group", outcome="bad_review"):
+def shares_table(data, by="dur_group", outcome="bad_review"):
     # Tabelle: Für jede Gruppe (Spalte `by`) die Anzahl, die Zahl der schlechten Bewertungen, deren Anteil und das KI.
     rows = []
     for key, grp in data.groupby(by, observed=True):
@@ -117,7 +118,7 @@ def share_table(data, by="dur_group", outcome="bad_review"):
     return pd.DataFrame(rows)
 
 
-def diff_interstate(data, outcome="bad_review", adjust=None):
+def diff_states(data, outcome="bad_review", adjust=None):
     # berechnet Anteilsdifferenz von (zwischen - innerhalb) Bewertungen
 
     X = [np.ones(len(data)), data["interstate"].values]
@@ -129,7 +130,7 @@ def diff_interstate(data, outcome="bad_review", adjust=None):
     return {"diff": b[1], "KI_unten": lo, "KI_oben": hi, "p": p}
 
 
-def _fmt_ci(res):
+def _format_ci(res):
     # Konfidenzintervall als Text in Prozentpunkten formatieren
     return f"[{res['KI_unten'] * 100:+.2f}; {res['KI_oben'] * 100:+.2f}]"
 
@@ -156,20 +157,88 @@ def plot_total_and_bad(tab, x, title, xlabel=None, width=650):
     small = (tab["n"] < 0.15 * tab["n"].max()).tolist() # Prüft, ob eine Gruppe weniger als 15 % der Bestellungen der größten Gruppe hat. Kleine Gruppen erhalten True, damit ihre Beschriftungen im Diagramm angepasst werden können. (hellgraue Beschrifftung bei Lieferdauer >21 enthält "davon schlechte")
     fig = go.Figure()
     # Äußere Säule
-    fig.add_bar(x=labels, y=tab["n"], width=0.6, name="alle Bewertungen", marker_color= FARBEN[0], opacity=0.35,
+    fig.add_bar(x=labels,
+                y=tab["n"],
+                width=0.6,
+                name="alle Bewertungen",
+                marker_color= FARBEN[0],
+                opacity=0.35,
                 text=[f"{n:,}<br>davon schlecht: {nb:,} ({a:.1%})" if sm else f"{n:,}"
                       for n, nb, a, sm in zip(tab["n"], tab["n_schlecht"], tab["Anteil"], small)],
                 textposition="outside",
                 hovertemplate="%{x}<br>alle Bewertungen: %{y:,}<extra></extra>")
     # Innere Säule
-    fig.add_bar(x=labels, y=tab["n_schlecht"], width=0.6, name="davon schlecht (Note 1-2)", marker_color= FARBEN[1],
+    fig.add_bar(x=labels,
+                y=tab["n_schlecht"],
+                width=0.6, name="davon schlecht (Note 1-2)",
+                marker_color= FARBEN[1],
                 text=["" if sm else f"{int(n):,}<br>({a:.1%})"
                       for n, a, sm in zip(tab["n_schlecht"], tab["Anteil"], small)],
-                textposition="outside", customdata=tab["Anteil"] * 100,
+                textposition="outside",
+                customdata=tab["Anteil"] * 100,
                 hovertemplate="%{x}<br>schlechte Bewertungen: %{y:,} (%{customdata:.1f} %)<extra></extra>")
     # barmode="overlay": die Säulen werden übereinandergelegt statt nebeneinander
-    fig.update_layout(barmode="overlay", title=title, template=TEMPLATE, xaxis_title=xlabel, yaxis_title="Anzahl Bestellungen",
-                      yaxis_range=[0, tab["n"].max() * 1.15], legend=dict(orientation="h", y=-0.15), width=width, height=480)
+    fig.update_layout(barmode="overlay",
+                      title=title,
+                      template=TEMPLATE,
+                      xaxis_title=xlabel, yaxis_title="Anzahl Bestellungen",
+                      yaxis_range=[0, tab["n"].max() * 1.15],
+                      legend=dict(orientation="h", y=-0.15),
+                      width=width,
+                      height=480)
+    fig.show()
+
+
+def plot_bad_shares(tab, x, title, xlabel=None, width=650):# mittels KI
+    # Säulendiagramm mit prozentualen Anteilen schlechter Bewertungen.
+    # Eine Säule je Gruppe: Anteil schlechter Bewertungen.
+    # Zusätzlich werden 95-%-Konfidenzintervalle angezeigt.
+
+    labels = tab[x].astype(str)
+
+    fig = go.Figure()
+
+    fig.add_bar(
+        x=labels,
+        y=tab["Anteil"],
+        name="Anteil schlechter Bewertungen",
+        marker_color=FARBEN[1],
+        text=[f"{a:.1%}" for a in tab["Anteil"]],
+        textposition="outside",
+
+        # 95-%-Konfidenzintervall als Fehlerbalken
+        error_y=dict(
+            type="data",
+            symmetric=False,
+            array=tab["KI_oben"] - tab["Anteil"],
+            arrayminus=tab["Anteil"] - tab["KI_unten"]
+        ),
+
+        customdata=tab[["n", "n_schlecht"]].to_numpy(),
+
+        hovertemplate=(
+            "%{x}<br>"
+            "Anteil schlechter Bewertungen: %{y:.1%}<br>"
+            "Alle Bestellungen: %{customdata[0]:,}<br>"
+            "Schlechte Bewertungen: %{customdata[1]:,}"
+            "<extra></extra>"
+        )
+    )
+
+    fig.update_layout(
+        title=title,
+        template=TEMPLATE,
+        xaxis_title=xlabel,
+        yaxis_title="Anteil schlechter Bewertungen",
+        yaxis_tickformat=".0%",
+        yaxis_range=[
+            0,
+            min(1.0, max(tab["KI_oben"].max() * 1.2, 0.1))
+        ],
+        width=width,
+        height=480
+    )
+
     fig.show()
 
 
@@ -179,8 +248,8 @@ def question_3_point_1a(d):
     review_overview(d)
 
     # Anteil schlechter Bewertungen je Versandart (mit KI) und die Differenz zwischen beiden
-    tab = share_table(d, "shipping").set_index("shipping").loc[[LABEL_IN, LABEL_BETWEEN]].reset_index()
-    res = diff_interstate(d)
+    tab = shares_table(d, "shipping").set_index("shipping").loc[[LABEL_IN, LABEL_BETWEEN]].reset_index()
+    res = diff_states(d)
 
     # Vergleichsrechnung: normaler Chi-Quadrat-Test. Er geht von unabhängigen Bestellungen aus und ignoriert,
     # dass manche Kunden mehrfach bestellen. Deshalb dient er hier nur zum Vergleich mit dem clusterrobusten Ergebnis.
@@ -188,15 +257,16 @@ def question_3_point_1a(d):
 
     # Kontrollrechnung: Nur die ERSTE Bestellung jedes Kunden verwenden. So kommt jeder Kunde nur einmal vor,
     first = d.sort_values(["order_purchase_timestamp", "order_id"]).drop_duplicates("customer_unique_id")
-    res_first = diff_interstate(first)
+    res_first = diff_states(first)
 
     display(tab)
-    print(f"Differenz (zwischen − innerhalb): {res['diff'] * 100:+.2f} pp, 95-%-KI {_fmt_ci(res)}, "
+    print(f"Differenz (zwischen − innerhalb): {res['diff'] * 100:+.2f} pp, 95-%-KI {_format_ci(res)}, "
           f"p = {res['p']:.2g} (clusterrobust); naiver Chi²-Test: p = {p_naive:.2g}")
     print(f"Sensitivität (nur 1. Bestellung je Kunde, n={len(first):,}): {res_first['diff'] * 100:+.2f} pp, "
-          f"KI {_fmt_ci(res_first)}")
+          f"KI {_format_ci(res_first)}")
 
     plot_total_and_bad(tab, "shipping", "Bewertungen nach Versandart: alle und davon schlechte")
+    plot_bad_shares(tab, "shipping", "Anteil schlechter Bewertungen nach Versandart")
     return {"table": tab, "diff": res, "diff_first_order_only": res_first}
 
 
@@ -222,12 +292,22 @@ def delivery_vs_shipping(d):
         density = counts / counts.sum()
         names = [f"{int(e)} bis unter {int(e) + 1} Tage" for e in edges[:-1]]
         names[-1] = "ab 60 Tage"
-        fig.add_bar(x=edges[:-1] + 0.5, y=density, name=lab, marker_color=COLORS[lab], opacity=0.6,
-                    text=names, textposition="none", customdata=counts,       # text/customdata nur für den Hover
+        fig.add_bar(x=edges[:-1] + 0.5,
+                    y=density,
+                    name=lab,
+                    marker_color=COLORS[lab],
+                    opacity=0.6,
+                    text=names,
+                    textposition="none",
+                    customdata=counts,       # text/customdata nur für den Hover
                     hovertemplate="%{text}<br>Dichte: %{y:.3f}<br>Bestellungen: %{customdata:,}<extra>" + lab + "</extra>")
-    fig.update_layout(barmode="overlay", template=TEMPLATE, title="Verteilung der Lieferdauer",
-                      xaxis_title="Lieferdauer (Tage, ab 60 zusammengefasst)", yaxis_title="Anteil der Bestellungen",
-                      bargap=0.05, legend=dict(orientation="h", y=-0.25), width=650, height=420)
+    fig.update_layout(barmode="overlay",
+                      template=TEMPLATE,
+                      title="Verteilung der Lieferdauer",
+                      xaxis_title="Lieferdauer (Tage, ab 60 zusammengefasst)",
+                      yaxis_title="Anteil der Bestellungen",
+                      bargap=0.05,
+                      legend=dict(orientation="h", y=-0.25), width=650, height=420)
     fig.show()
 
     return {"delivery_by_shipping": desc, "mean_diff_days": b[1], "mean_diff_ci": (lo, hi)}
@@ -252,21 +332,32 @@ def plot_bad_by_days(d, max_days=40, mode="share"):
         hover = ("%{text}<br>Anteil schlecht: %{y:.1f} %"
                  "<br>Bestellungen: %{customdata[0]:,}<br>davon schlecht: %{customdata[1]:,}<extra></extra>")
         # x + 0.5: Die Säule steht mittig über ihrem Tag
-        fig.add_bar(x=tab["day"] + 0.5, y=tab["Anteil"] * 100, marker_color=FARBEN[1], name="Anteil schlecht",
+        fig.add_bar(x=tab["day"] + 0.5, y=tab["Anteil"] * 100,
+                    marker_color=FARBEN[1],
+                    name="Anteil schlecht",
                     text=names, textposition="none",                                 # text nur für den Hover
-                    customdata=np.column_stack([tab["n"], tab["n_schlecht"]]), hovertemplate=hover)
+                    customdata=np.column_stack([tab["n"], tab["n_schlecht"]]),
+                    hovertemplate=hover)
 
         fig.update_layout(yaxis_title="Anteil schlechter Bewertungen (%)", showlegend=False)
     else:   # Darstellung in absoluten Zahlen wird nicht genutzt
-        fig.add_bar(x=tab["day"] + 0.5, y=tab["n"], marker_color=FARBEN[0], opacity=0.35, name="alle Bewertungen",
-                    text=names, textposition="none",
+        fig.add_bar(x=tab["day"] + 0.5, y=tab["n"],
+                    marker_color=FARBEN[0],
+                    opacity=0.35,
+                    name="alle Bewertungen",
+                    text=names,
+                    textposition="none",
                     hovertemplate="%{text}<br>alle Bewertungen: %{y:,}<extra></extra>")
-        fig.add_bar(x=tab["day"] + 0.5, y=tab["n_schlecht"], marker_color=FARBEN[1], name="davon schlecht (Note 1-2)",
+        fig.add_bar(x=tab["day"] + 0.5, y=tab["n_schlecht"],
+                    marker_color=FARBEN[1],
+                    name="davon schlecht (Note 1-2)",
                     text=names, textposition="none",
                     hovertemplate="%{text}<br>schlechte Bewertungen: %{y:,}<extra></extra>")
-        fig.update_layout(barmode="overlay", yaxis_title="Anzahl Bestellungen",
+        fig.update_layout(barmode="overlay",
+                          yaxis_title="Anzahl Bestellungen",
                           legend=dict(orientation="h", y=-0.2))
-    fig.update_layout(template=TEMPLATE, title="Schlechte Bewertungen nach Lieferdauer",
+    fig.update_layout(template=TEMPLATE,
+                      title="Schlechte Bewertungen nach Lieferdauer",
                       xaxis_title=f"Lieferdauer in Tagen (ab {max_days} Tagen zusammengefasst)",
                       xaxis=dict(dtick=5), bargap=0.1, width=800, height=450)
     fig.show()
@@ -304,7 +395,7 @@ def stratified_table(data, by="dur_group"):
                "Anteil_innerhalb": grp.loc[grp["interstate"] == 0, "bad_review"].mean(),
                "Anteil_zwischen": grp.loc[grp["interstate"] == 1, "bad_review"].mean()}
         if min(n_in, n_btw) >= MIN_N:# nur auswerten, wenn beide Versandarten genug Fälle haben
-            r = diff_interstate(grp)
+            r = diff_states(grp)
             row.update({"Diff_pp": r["diff"] * 100, "KI_unten_pp": r["KI_unten"] * 100,
                         "KI_oben_pp": r["KI_oben"] * 100, "p": r["p"]})
         rows.append(row)
@@ -327,16 +418,24 @@ def plot_differences(dts, title):   # dts: Dictionary von Differenztabellen
 
     fig = go.Figure()
     for name, dt in dts.items():
-        fig.add_bar(x=dt["label"], y=dt["diff"], name=str(name),
+        fig.add_bar(x=dt["label"],
+                    y=dt["diff"],
+                    name=str(name),
                     marker_color=YEAR_COLORS.get(name, FARBEN[1]),               
                     error_y=dict(type="data", symmetric=False,                     # KI als Fehlerbalken (nach oben/unten verschieden lang)
                                  array=dt["hi"] - dt["diff"], arrayminus=dt["diff"] - dt["lo"]),
                     text=[f"{v:+.1f} pp" for v in dt["diff"]], textposition="outside",
                     hovertemplate="%{x}<br>Differenz: %{y:+.2f} pp<extra>" + str(name) + "</extra>")
     fig.add_hline(y=0, line_color="black", line_width=1)                           # Nulllinie = kein Unterschied
-    fig.update_layout(barmode="group", template=TEMPLATE, title=title,
-                      yaxis_title="Differenz in Prozentpunkten", showlegend=len(dts) > 1,
-                      legend=dict(orientation="h", y=-0.2), width=900, height=460)
+
+    fig.update_layout(barmode="group",
+                      template=TEMPLATE,
+                      title=title,
+                      yaxis_title="Differenz in Prozentpunkten",
+                      showlegend=len(dts) > 1,
+                      legend=dict(orientation="h", y=-0.2),
+                      width=900,
+                      height=460)
     fig.show()
 
 
@@ -345,16 +444,17 @@ def question_3_point_1c(d):
     strat = stratified_table(d)
     display(strat)
 
-    crude = diff_interstate(d)
+    crude = diff_states(d)
     print(f"Rohdifferenz (aus a, ohne Berücksichtigung der Lieferdauer): "
-          f"{crude['diff'] * 100:+.2f} pp  KI {_fmt_ci(crude)}")
+          f"{crude['diff'] * 100:+.2f} pp  KI {_format_ci(crude)}")
 
     order = {LABEL_IN: 0, LABEL_BETWEEN: 1}                                # feste Reihenfolge: erst innerhalb, dann zwischen
     for group in GROUPS:
         grp = d[d["dur_group"] == group]                                   # nur Bestellungen dieser Lieferdauergruppe
-        tab = share_table(grp, "shipping")                                 # n, schlechte, Anteil und KI je Versandart
+        tab = shares_table(grp, "shipping")                                 # n, schlechte, Anteil und KI je Versandart
         tab = tab.sort_values("shipping", key=lambda col: col.map(order)).reset_index(drop=True)
         plot_total_and_bad(tab, "shipping", f"Lieferdauer {group} Tage<br>alle Bewertungen und davon schlechte")
+        plot_bad_shares(tab, "shipping", f"Anteil schlechter Bewertungen bei Lieferdauer {group} Tage")
 
 
 
@@ -396,17 +496,25 @@ def plot_bad_by_days_and_by_year(d, years, max_days=40):
         tabs[yr] = tab
         names = [f"{t} bis unter {t + 1} Tage" for t in tab["day"]]
         names = [f"ab {max_days} Tage" if t == max_days else n for t, n in zip(tab["day"], names)]
-        fig.add_bar(x=tab["day"] + 0.5, y=tab["Anteil"] * 100, name=str(yr),
-                    marker_color=YEAR_COLORS.get(yr, "#999999"), opacity=0.6,
-                    text=names, textposition="none",
+        fig.add_bar(x=tab["day"] + 0.5,
+                    y=tab["Anteil"] * 100,
+                    name=str(yr),
+                    marker_color=YEAR_COLORS.get(yr, "#999999"),
+                    opacity=0.6,
+                    text=names,
+                    textposition="none",
                     customdata=np.column_stack([tab["n"], tab["n_schlecht"]]),
-                    hovertemplate="%{text}<br>Anteil schlecht: %{y:.1f} %"
-                                  "<br>Bestellungen: %{customdata[0]:,}<br>davon schlecht: %{customdata[1]:,}<extra>"
-                                  + str(yr) + "</extra>")
-    fig.update_layout(barmode="overlay", template=TEMPLATE, title="Schlechte Bewertungen nach Lieferdauer und Kaufjahr",
+                    hovertemplate="%{text}<br>Anteil schlecht: %{y:.1f} %" "<br>Bestellungen: %{customdata[0]:,}<br>davon schlecht: %{customdata[1]:,}<extra>" + str(yr) + "</extra>")
+    fig.update_layout(barmode="overlay",
+                      template=TEMPLATE,
+                      title="Schlechte Bewertungen nach Lieferdauer und Kaufjahr",
                       xaxis_title=f"Lieferdauer in Tagen (ab {max_days} Tagen zusammengefasst)",
-                      yaxis_title="Anteil schlechter Bewertungen (%)", xaxis=dict(dtick=5), bargap=0.1,
-                      legend=dict(orientation="h", y=-0.2), width=800, height=450)
+                      yaxis_title="Anteil schlechter Bewertungen (%)",
+                      xaxis=dict(dtick=5),
+                      bargap=0.1,
+                      legend=dict(orientation="h", y=-0.2),
+                      width=800,
+                      height=450)
     fig.show()
     return tabs
 
@@ -420,11 +528,11 @@ def question_3_point_1d(d, years=(2017, 2018)):
     rows, strat_by_year, dts = [], {}, {}
     for yr in years:
         dy = d[d["year"] == yr]
-        crude = diff_interstate(dy)
+        crude = diff_states(dy)
         shares = dy.groupby("interstate")["bad_review"].mean()
         rows.append({"Kaufjahr": yr, "n": len(dy),
                      "Anteil_schlecht_innerhalb": shares[0], "Anteil_schlecht_zwischen": shares[1],
-                     "Roh_pp": crude["diff"] * 100, "Roh_KI": _fmt_ci(crude)})
+                     "Roh_pp": crude["diff"] * 100, "Roh_KI": _format_ci(crude)})
         strat = stratified_table(dy)    # Vergleich je Lieferdauergruppe in diesem Jahr
         strat_by_year[yr] = strat
         dts[yr] = difference_table(strat, crude)
