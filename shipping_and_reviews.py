@@ -82,7 +82,7 @@ def cluster_ols(y, X, groups):# mittels KI generiert
     X = np.asarray(X, float)
     y = np.asarray(y, float)
     n, k = X.shape                                   # n = Anzahl Beobachtungen, k = Anzahl Koeffizienten
-    xtx_inv = np.linalg.pinv(X.T @ X)   #pseudoinverse der Matrix wird berechnet, wird gebraucht für berechnung der Regressionskoeffizienten und clusterrobusten varianz
+    xtx_inv = np.linalg.pinv(X.T @ X)   #pseudoinverse der Matrix wird berechnet, wird gebraucht für Berechnung der Regressionskoeffizienten und clusterrobusten Varianz
     beta = xtx_inv @ X.T @ y                         # geschätzte Koeffizienten (bei einer 0/1-Variablen: Mittelwerte)
     resid = y - X @ beta                             # Abweichung jedes Falls vom Schätzwert
 
@@ -459,7 +459,7 @@ def question_3_point_1c(d):
 
 
 def year_overview(d, years):
-    # Übersicht der Kaufjahre und Versandarten mit durchschnitts Lieferdauer, Bestellungen & Anteil schlechter Reviews
+    # Übersicht der Kaufjahre und Versandarten mit durchschnittlicher Lieferdauer, Bestellungen & Anteil schlechter Reviews
 
     t = (d[d["year"].isin(years)].groupby(["year", "shipping"])
           .agg(n=("order_id", "size"), mittlere_Lieferdauer=("delivery_days", "mean"), Anteil_schlecht=("bad_review", "mean")))
